@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local Hub — Pi Testnet</title>
+  <!-- SDK oficial de Pi Network -->
+  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 600px;
+      margin: 40px auto;
+      padding: 0 16px;
+      line-height: 1.5;
+    }
+    button {
+      padding: 12px 18px;
+      font-size: 16px;
+      cursor: pointer;
+      border-radius: 8px;
+      border: 1px solid #5c2d91;
+      background: #5c2d91;
+      color: #fff;
+    }
+    pre {
+      background: #f4f4f6;
+      padding: 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <h1>Local Hub</h1>
+  <p>Entorno de pruebas: <strong>Pi Testnet</strong></p>
+
+  <button id="btn-login" type="button">Conectar con Pi (Testnet)</button>
+  <pre id="output">Esperando acción...</pre>
+
+  <script>
+    const outputEl = document.getElementById("output");
+    const btnLogin = document.getElementById("btn-login");
+
+    function log(msg) {
+      outputEl.textContent = typeof msg === "string" ? msg : JSON.stringify(msg, null, 2);
+    }
+
+    // Inicializar Pi SDK en modo Testnet / Sandbox
+    if (window.Pi) {
+      Pi.init({
+        version: "2.0",
+        sandbox: true
+      });
+      log("Pi SDK inicializado en Testnet (sandbox: true). Pulsa el botón para autenticar.");
+    } else {
+      log("No se detectó window.Pi. Abre esta URL desde Pi Browser.");
+    }
+
+    // Requerido por el SDK si el usuario tiene algún pago incompleto pendiente
+    function onIncompletePaymentFound(payment) {
+      log({ aviso: "Pago incompleto encontrado", payment });
+    }
+
+    async function authenticateUser() {
+      if (!window.Pi) {
+        log("Error: Pi SDK no disponible. Ábrelo dentro de Pi Browser.");
+        return;
+      }
+
+      try {
+        log("Solicitando autenticación...");
+        const scopes = ["username", "payments"];
+        const authResult = await Pi.authenticate(scopes, onIncompletePaymentFound);
+        log({
+          estado: "Autenticado en Testnet",
+          username: authResult.user.username,
+          uid: authResult.user.uid
+        });
+      } catch (err) {
+        log({ error: "Error en autenticación", detalle: err?.message || String(err) });
+      }
+    }
+
+    btnLogin.addEventListener("click", authenticateUser);
+  </script>
+</body>
+</html>
