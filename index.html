@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Local Hub — Pi Testnet</title>
-  <!-- SDK oficial de Pi Network -->
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>
   <style>
     body {
@@ -22,6 +21,12 @@
       border: 1px solid #5c2d91;
       background: #5c2d91;
       color: #fff;
+      margin-right: 8px;
+      margin-bottom: 8px;
+    }
+    button.secondary {
+      background: #2b6cb0;
+      border-color: #2b6cb0;
     }
     pre {
       background: #f4f4f6;
@@ -36,29 +41,31 @@
   <h1>Local Hub</h1>
   <p>Entorno de pruebas: <strong>Pi Testnet</strong></p>
 
-  <button id="btn-login" type="button">Conectar con Pi (Testnet)</button>
+  <button id="btn-login" type="button">1. Conectar con Pi</button>
+  <button id="btn-pay" type="button" class="secondary">2. Pagar 0.01 Pi (Testnet)</button>
   <pre id="output">Esperando acción...</pre>
 
   <script>
     const outputEl = document.getElementById("output");
     const btnLogin = document.getElementById("btn-login");
+    const btnPay = document.getElementById("btn-pay");
+
+    let currentUser = null;
 
     function log(msg) {
       outputEl.textContent = typeof msg === "string" ? msg : JSON.stringify(msg, null, 2);
     }
 
-    // Inicializar Pi SDK en modo Testnet / Sandbox
     if (window.Pi) {
       Pi.init({
         version: "2.0",
         sandbox: true
       });
-      log("Pi SDK inicializado en Testnet (sandbox: true). Pulsa el botón para autenticar.");
+      log("Pi SDK inicializado en Testnet (sandbox: true).");
     } else {
       log("No se detectó window.Pi. Abre esta URL desde Pi Browser.");
     }
 
-    // Requerido por el SDK si el usuario tiene algún pago incompleto pendiente
     function onIncompletePaymentFound(payment) {
       log({ aviso: "Pago incompleto encontrado", payment });
     }
@@ -73,17 +80,72 @@
         log("Solicitando autenticación...");
         const scopes = ["username", "payments"];
         const authResult = await Pi.authenticate(scopes, onIncompletePaymentFound);
+        currentUser = authResult.user;
         log({
           estado: "Autenticado en Testnet",
-          username: authResult.user.username,
-          uid: authResult.user.uid
+          username: currentUser.username,
+          uid: currentUser.uid
         });
       } catch (err) {
         log({ error: "Error en autenticación", detalle: err?.message || String(err) });
       }
     }
 
+    function createTestPayment() {
+      if (!window.Pi) {
+        log("Error: Pi SDK no disponible. Ábrelo dentro de Pi Browser.");
+        return;
+      }
+
+      if (!currentUser) {
+        log("Primero pulsa '1. Conectar con Pi' para autenticarte.");
+        return;
+      }
+
+      const paymentData = {
+        amount: 0.01,
+        memo: "Prueba Local Hub en Testnet",
+        metadata: { app: "local-hub", tipo: "test-payment" }
+      };
+
+      const callbacks = {
+        onReadyForServerApproval(paymentId) {
+          log({
+            paso: "onReadyForServerApproval",
+            mensaje: "Pago creado en SDK. Aquí interviene tu backend con la API Key para aprobarlo.",
+            paymentId
+          });
+        },
+        onReadyForServerCompletion(paymentId, txid) {
+          log({
+            paso: "onReadyForServerCompletion",
+            mensaje: "Transacción en blockchain lista para completar en backend.",
+            paymentId,
+            txid
+          });
+        },
+        onCancel(paymentId) {
+          log({ paso: "onCancel", mensaje: "Pago cancelado por el usuario", paymentId });
+        },
+        onError(error, payment) {
+          log({
+            paso: "onError",
+            error: error?.message || String(error),
+            payment: payment || null
+          });
+        }
+      };
+
+      try {
+        log("Iniciando pago de prueba de 0.01 Pi en Testnet...");
+        Pi.createPayment(paymentData, callbacks);
+      } catch (err) {
+        log({ error: "Excepción al crear el pago", detalle: err?.message || String(err) });
+      }
+    }
+
     btnLogin.addEventListener("click", authenticateUser);
+    btnPay.addEventListener("click", createTestPayment);
   </script>
 </body>
 </html>
